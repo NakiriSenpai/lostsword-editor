@@ -1,0 +1,446 @@
+
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>LostSword - Art Batch / Team Editor (Enhanced)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root{--bg:#0b1220;--card:#0f1720;--muted:#9aa4b2;--accent:#6b7280}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Arial;background:linear-gradient(180deg,#07101a,#0b1220);color:#e6eef6}
+  .app{display:flex;height:100vh;gap:14px;padding:14px;box-sizing:border-box}
+  .library{width:280px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:10px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,0.6);overflow:auto}
+  .lib-title{font-weight:700;margin-bottom:8px;color:var(--muted);font-size:13px}
+  .char-list{display:flex;flex-direction:column;gap:8px}
+  .char-item{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,0.02);padding:8px;border-radius:8px;cursor:grab}
+  .avatar{width:56px;height:56px;border-radius:8px;background:linear-gradient(135deg,#2b3440,#1b2732);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover;display:block}
+  .char-meta{font-size:13px;color:#dfe9f6}
+  .char-meta small{display:block;color:var(--muted);font-size:12px}
+  .library .actions{display:flex;gap:8px;margin-top:10px}
+  .btn{background:#141925;border:1px solid rgba(255,255,255,0.03);padding:8px 10px;border-radius:8px;color:#e6eef6;cursor:pointer;font-size:13px}
+  .canvas-wrap{flex:1;display:flex;flex-direction:column;gap:12px}
+  .toolbar{display:flex;justify-content:space-between;align-items:center}
+  .muted{color:var(--muted)}
+  .canvas{flex:1;background:linear-gradient(180deg,#081219,#07101a);border-radius:12px;padding:16px;display:flex;gap:12px;overflow:auto}
+  .slots{display:flex;gap:12px;flex-wrap:wrap;align-content:flex-start}
+  .slot{width:170px;height:230px;background:rgba(255,255,255,0.02);border-radius:10px;padding:8px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:flex-start;border:2px dashed rgba(255,255,255,0.03);position:relative}
+  .slot .img{width:130px;height:130px;border-radius:8px;background:#0f1720;display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:700;overflow:hidden}
+  .slot .img img{width:100%;height:100%;object-fit:cover;display:block}
+  .slot .name{font-weight:700;color:#e6eef6}
+  .slot .small{font-size:12px;color:var(--muted)}
+  .slot .gear{width:100%;margin-top:auto}
+  .gear-item{background:rgba(255,255,255,0.02);padding:6px;border-radius:6px;margin-bottom:6px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .details{width:340px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:10px;padding:14px;box-shadow:0 6px 18px rgba(0,0,0,0.6);overflow:auto}
+  .panel{background:var(--card);border-radius:8px;padding:10px;margin-bottom:12px}
+  .input{width:100%;padding:8px;border-radius:6px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:#e6eef6}
+  .center{display:flex;align-items:center;justify-content:center}
+  .hidden{display:none}
+  footer{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+  .slot.dragover{border-color:#6ea8ff;background:linear-gradient(180deg,rgba(110,168,255,0.04),transparent)}
+  .small-label{font-size:12px;color:var(--muted)}
+  .top-row{display:flex;gap:8px;align-items:center}
+  .file-input{display:none}
+  .library-upload{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .config-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .remove-btn{background:#2b1b1b;border-radius:6px;padding:4px 8px;color:#f8d7da;border:1px solid rgba(255,255,255,0.03);cursor:pointer}
+  @media(max-width:1000px){.library{display:none}.details{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="library" id="library">
+    <div class="lib-title">Library - Characters</div>
+    <div class="char-list" id="charList"></div>
+
+    <div class="library-upload">
+      <label class="btn" for="uploadChar">Upload Character</label>
+      <input id="uploadChar" class="file-input" type="file" accept="image/*" />
+      <button class="btn" id="addPlaceholder">Add Placeholder</button>
+    </div>
+
+    <div style="height:12px"></div>
+    <div class="lib-title">Actions</div>
+    <div class="library-actions" style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn" id="clearAll">Clear All</button>
+      <button class="btn" id="exportPNG">Export PNG</button>
+      <button class="btn" id="saveJSON">Save Config</button>
+      <label class="btn" for="loadJson">Load Config</label>
+      <input id="loadJson" class="file-input" type="file" accept="application/json" />
+      <button class="btn" id="downloadJSON">Download JSON</button>
+    </div>
+
+    <div style="height:12px"></div>
+    <div class="lib-title">Tips</div>
+    <div class="small-label">Drag karakter dari library ke slot. Klik slot untuk edit gear / upload gambar per-slot.</div>
+  </aside>
+
+  <main class="canvas-wrap">
+    <div class="toolbar top-row">
+      <div style="font-weight:700;color:var(--muted)">LostSword Art Batch Editor — Enhanced Prototype</div>
+      <div class="muted">Drag character -> slot. Klik slot untuk edit. File konfigurasi (JSON) & export PNG.</div>
+    </div>
+
+    <div class="canvas center" id="canvasRoot" style="min-height:560px">
+      <div class="slots" id="slotsContainer"></div>
+    </div>
+
+    <footer>Prototype — ganti placeholder images dengan asetmu sendiri.</footer>
+  </main>
+
+  <aside class="details" id="details">
+    <h4>Selected Slot</h4>
+    <div class="panel" id="detailPanel"><div class="muted">Tidak ada slot dipilih</div></div>
+
+    <h4>Library Preview</h4>
+    <div class="panel" id="previewPanel"><div class="muted">Pilih karakter dari library</div></div>
+
+    <h4>Config</h4>
+    <div class="panel">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+        <button class="btn" id="exportAllPNG">Export All (single PNG)</button>
+        <button class="btn" id="exportStripPNG">Export Strip</button>
+      </div>
+      <div class="config-actions">
+        <button class="btn" id="deployGuide">Deploy Guide</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+/* Enhanced editor:
+ - upload images to library (FileReader)
+ - per-slot override image upload
+ - save/load JSON config (import/export)
+ - export using html2canvas
+ - placeholders and demo data
+*/
+const SLOT_COUNT = 5;
+const charListEl = document.getElementById('charList');
+const slotsContainer = document.getElementById('slotsContainer');
+const detailPanel = document.getElementById('detailPanel');
+const previewPanel = document.getElementById('previewPanel');
+
+let CHARACTERS = []; // {id,name,imgDataUrl,sub}
+let state = { slots: Array(SLOT_COUNT).fill(null), selected: null };
+
+/* helpers */
+function uid(prefix='id'){ return prefix+'_'+Math.random().toString(36).slice(2,9); }
+function makeAvatarLabel(name){ return (name||'--').split(' ').map(s=>s[0]?.toUpperCase()||'').slice(0,2).join(''); }
+
+/* sample placeholders */
+function addPlaceholderChar(){
+  const id = uid('char');
+  const name = 'Char '+(CHARACTERS.length+1);
+  const sub = 'Class';
+  CHARACTERS.push({id,name,sub,imgDataUrl:null});
+  renderLibrary();
+}
+
+/* render library */
+function renderLibrary(){
+  charListEl.innerHTML = '';
+  CHARACTERS.forEach(c=>{
+    const el = document.createElement('div');
+    el.className='char-item';
+    el.draggable = true;
+    el.dataset.charId = c.id;
+    el.innerHTML = `<div class="avatar">${c.imgDataUrl?'<img src="'+c.imgDataUrl+'">':makeAvatarLabel(c.name)}</div>
+      <div class="char-meta"><strong>${c.name}</strong><small>${c.sub}</small></div>`;
+    el.addEventListener('dragstart', e=>{
+      e.dataTransfer.setData('text/char', JSON.stringify(c));
+    });
+    el.addEventListener('click', ()=> showPreview(c));
+    charListEl.appendChild(el);
+  });
+}
+
+/* upload character image */
+document.getElementById('uploadChar').addEventListener('change', (e)=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = (ev)=>{
+    const id = uid('char');
+    CHARACTERS.push({id,name:f.name.split('.').slice(0,-1).join('.')||f.name,sub:'Uploaded',imgDataUrl:ev.target.result});
+    renderLibrary();
+  };
+  reader.readAsDataURL(f);
+  e.target.value = '';
+});
+
+/* add placeholder */
+document.getElementById('addPlaceholder').addEventListener('click', addPlaceholderChar);
+
+/* create slots */
+for(let i=0;i<SLOT_COUNT;i++){
+  const s = document.createElement('div');
+  s.className='slot';
+  s.dataset.idx = i;
+  s.innerHTML = `
+    <div class="img center">empty</div>
+    <div class="name">Empty</div>
+    <div class="small">Slot ${i+1}</div>
+    <div class="gear"></div>
+  `;
+  s.addEventListener('dragover', e=>{ e.preventDefault(); s.classList.add('dragover'); });
+  s.addEventListener('dragleave', ()=> s.classList.remove('dragover'));
+  s.addEventListener('drop', e=>{
+    e.preventDefault(); s.classList.remove('dragover');
+    const t = e.dataTransfer.getData('text/char');
+    if(t){
+      const char = JSON.parse(t);
+      assignCharToSlot(char, parseInt(s.dataset.idx,10));
+    }
+    // allow dropping image file directly
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(file && file.type.startsWith('image/')){
+      const reader = new FileReader();
+      reader.onload = ev => {
+        setSlotImage(parseInt(s.dataset.idx,10), ev.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+  s.addEventListener('click', ()=> selectSlot(parseInt(s.dataset.idx,10)));
+  slotsContainer.appendChild(s);
+}
+
+/* assign char to slot */
+function assignCharToSlot(char, idx){
+  state.slots[idx] = {
+    charId: char.id,
+    name: char.name,
+    sub: char.sub,
+    avatarLabel: makeAvatarLabel(char.name),
+    libraryImage: char.imgDataUrl || null,
+    slotImage: null,
+    gear: ['weapon: -','armor: -','accessory: -']
+  };
+  renderSlots(); selectSlot(idx);
+}
+function setSlotImage(idx, dataUrl){
+  if(!state.slots[idx]) state.slots[idx] = { name:'Custom', sub:'', avatarLabel:'+', libraryImage:null, slotImage:dataUrl, gear:[] , charId:null};
+  else state.slots[idx].slotImage = dataUrl;
+  renderSlots();
+}
+
+/* render slots */
+function renderSlots(){
+  const slotEls = slotsContainer.querySelectorAll('.slot');
+  slotEls.forEach(s=>{
+    const idx = parseInt(s.dataset.idx,10);
+    const data = state.slots[idx];
+    const imgEl = s.querySelector('.img');
+    const nameEl = s.querySelector('.name');
+    const small = s.querySelector('.small');
+    const gearWrap = s.querySelector('.gear');
+    gearWrap.innerHTML = '';
+    if(!data){
+      imgEl.innerHTML = 'empty';
+      imgEl.style.background = '#111827';
+      nameEl.textContent = 'Empty';
+      small.textContent = `Slot ${idx+1}`;
+    } else {
+      imgEl.style.background = 'transparent';
+      if(data.slotImage) imgEl.innerHTML = '<img src="'+data.slotImage+'">';
+      else if(data.libraryImage) imgEl.innerHTML = '<img src="'+data.libraryImage+'">';
+      else imgEl.innerHTML = data.avatarLabel;
+      nameEl.textContent = data.name || 'Custom';
+      small.textContent = data.sub || '';
+      data.gear.forEach((g,i)=>{
+        const gi = document.createElement('div'); gi.className='gear-item';
+        gi.innerHTML = `<span style="color:#dfe9f6">${g}</span><button class="remove-btn" data-idx="${idx}" data-g="${i}">x</button>`;
+        gearWrap.appendChild(gi);
+      });
+    }
+    if(state.selected === idx){ s.style.boxShadow = '0 8px 24px rgba(58,128,255,0.12)'; } else s.style.boxShadow = 'none';
+  });
+  // attach remove gear listeners
+  document.querySelectorAll('.remove-btn').forEach(b=>{
+    b.addEventListener('click', (ev)=>{
+      const idx = parseInt(b.dataset.idx,10);
+      const gi = parseInt(b.dataset.g,10);
+      if(state.slots[idx]){ state.slots[idx].gear.splice(gi,1); renderSlots(); selectSlot(idx); }
+    });
+  });
+}
+
+/* select slot */
+function selectSlot(idx){
+  state.selected = idx;
+  renderSlots();
+  const data = state.slots[idx];
+  detailPanel.innerHTML = '';
+  if(!data){ detailPanel.innerHTML = `<div class="muted">Slot ${idx+1} kosong. Drag karakter dari library untuk mengisinya.</div>`; return; }
+  const html = document.createElement('div');
+  html.innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px">
+      <div style="width:72px;height:72px;border-radius:8px;background:linear-gradient(135deg,#2b3440,#1b2732);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden">${data.slotImage?'<img src="'+data.slotImage+'">':(data.libraryImage?'<img src="'+data.libraryImage+'">':data.avatarLabel)}</div>
+      <div style="flex:1">
+        <div style="font-weight:700">${data.name||'Custom'}</div>
+        <div class="muted">${data.sub||''}</div>
+        <div style="height:8px"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="removeChar">Remove</button>
+          <label class="btn" for="uploadSlot${idx}">Upload Slot Img</label>
+          <input id="uploadSlot${idx}" class="file-input" type="file" accept="image/*" />
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:10px">
+      <div style="font-weight:700;margin-bottom:6px">Gear / Equipment</div>
+      <div id="gearList"></div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input class="input" placeholder="Tambah gear (mis. weapon: Excalibur)" id="gearInput" />
+        <button class="btn" id="addGear">Add</button>
+      </div>
+    </div>
+  `;
+  detailPanel.appendChild(html);
+  const gearList = detailPanel.querySelector('#gearList');
+  function refreshGear(){
+    gearList.innerHTML = '';
+    (data.gear||[]).forEach((g,i)=>{
+      const d = document.createElement('div'); d.style.display='flex';d.style.justifyContent='space-between';d.style.alignItems='center';d.style.marginBottom='6px';
+      const left = document.createElement('div'); left.textContent = g; left.style.color='#dfe9f6';
+      const rm = document.createElement('button'); rm.textContent='x'; rm.className='btn'; rm.style.padding='4px 8px'; rm.onclick = ()=>{
+        data.gear.splice(i,1); refreshGear(); renderSlots();
+      };
+      d.appendChild(left); d.appendChild(rm); gearList.appendChild(d);
+    });
+  }
+  refreshGear();
+  detailPanel.querySelector('#addGear').addEventListener('click', ()=>{
+    const v = detailPanel.querySelector('#gearInput').value.trim();
+    if(v){ data.gear.push(v); detailPanel.querySelector('#gearInput').value=''; refreshGear(); renderSlots(); }
+  });
+  detailPanel.querySelector('#removeChar').addEventListener('click', ()=>{
+    state.slots[idx] = null; state.selected = null; renderSlots(); detailPanel.innerHTML = '<div class="muted">Tidak ada slot dipilih</div>';
+  });
+  // slot image upload
+  const uploadInput = detailPanel.querySelector('#uploadSlot'+idx);
+  uploadInput.addEventListener('change', (e)=>{
+    const f = e.target.files[0]; if(!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => { setSlotImage(idx, ev.target.result); selectSlot(idx); };
+    reader.readAsDataURL(f);
+    e.target.value = '';
+  });
+}
+
+/* preview */
+function showPreview(c){
+  previewPanel.innerHTML = `
+    <div style="display:flex;gap:10px;align-items:center">
+      <div style="width:64px;height:64px;border-radius:8px;background:linear-gradient(135deg,#2b3440,#1b2732);display:flex;align-items:center;justify-content:center;font-weight:700;overflow:hidden">${c.imgDataUrl?'<img src="'+c.imgDataUrl+'">':makeAvatarLabel(c.name)}</div>
+      <div>
+        <div style="font-weight:700">${c.name}</div>
+        <div class="muted">${c.sub}</div>
+        <div style="height:6px"></div>
+        <div class="muted">Drag & drop ke slot di tengah</div>
+      </div>
+    </div>
+  `;
+}
+
+/* clear all */
+document.getElementById('clearAll').addEventListener('click', ()=>{
+  for(let i=0;i<state.slots.length;i++) state.slots[i]=null;
+  state.selected=null; renderSlots(); detailPanel.innerHTML='<div class="muted">Tidak ada slot dipilih</div>';
+});
+
+/* export single PNG */
+document.getElementById('exportPNG').addEventListener('click', ()=>{
+  const node = document.getElementById('canvasRoot');
+  html2canvas(node, {backgroundColor: '#07101a', scale:2}).then(canvas=>{
+    const link = document.createElement('a'); link.href = canvas.toDataURL('image/png'); link.download = 'lostsword_team.png'; link.click();
+  }).catch(err=>alert('Gagal ekspor: '+err));
+});
+
+/* export all single (same as exportPNG) */
+document.getElementById('exportAllPNG').addEventListener('click', ()=> document.getElementById('exportPNG').click());
+
+/* export strip (horizontal) - temporarily render as single canvas by cloning nodes */
+document.getElementById('exportStripPNG').addEventListener('click', async ()=>{
+  const clone = document.getElementById('slotsContainer').cloneNode(true);
+  const wrap = document.createElement('div'); wrap.style.padding='16px'; wrap.style.display='inline-block'; wrap.style.background='#07101a';
+  wrap.appendChild(clone);
+  document.body.appendChild(wrap);
+  try{
+    const canvas = await html2canvas(wrap, {backgroundColor:'#07101a', scale:2});
+    const link = document.createElement('a'); link.href = canvas.toDataURL('image/png'); link.download = 'lostsword_strip.png'; link.click();
+  }catch(e){ alert('Gagal ekspor strip: '+e); }
+  document.body.removeChild(wrap);
+});
+
+/* Save/Download JSON config */
+function getConfig(){
+  return { slots: state.slots, characters: CHARACTERS, meta:{slotCount:SLOT_COUNT, exportedAt: new Date().toISOString()} };
+}
+document.getElementById('saveJSON').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(getConfig(),null,2)], {type:'application/json'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'lostsword_config.json';
+  link.click();
+});
+
+/* downloadJSON (same as save) */
+document.getElementById('downloadJSON').addEventListener('click', ()=> document.getElementById('saveJSON').click());
+
+/* load JSON from file input */
+document.getElementById('loadJson').addEventListener('change', (e)=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try{
+      const cfg = JSON.parse(ev.target.result);
+      CHARACTERS = cfg.characters || [];
+      state.slots = (cfg.slots && cfg.slots.length ? cfg.slots : Array(SLOT_COUNT).fill(null));
+      if(state.slots.length < SLOT_COUNT) state.slots = state.slots.concat(Array(SLOT_COUNT - state.slots.length).fill(null));
+      renderLibrary(); renderSlots();
+      alert('Konfigurasi dimuat.');
+    }catch(er){ alert('File JSON tidak valid: '+er); }
+  };
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+/* allow dropping image files into library (add as character) */
+document.addEventListener('paste', (e)=>{
+  const items = e.clipboardData && e.clipboardData.items;
+  if(!items) return;
+  for(const it of items){
+    if(it.type && it.type.startsWith('image/')){
+      const file = it.getAsFile();
+      const rdr = new FileReader();
+      rdr.onload = ev => { CHARACTERS.push({id:uid('char'),name:file.name,sub:'pasted',imgDataUrl:ev.target.result}); renderLibrary(); };
+      rdr.readAsDataURL(file);
+    }
+  }
+});
+
+/* deploy guide button */
+document.getElementById('deployGuide').addEventListener('click', ()=>{
+  alert('Deploy guide:\n1) Buat repo di GitHub, commit index.html\n2) Aktifkan GitHub Pages pada branch main / gh-pages OR\n3) Deploy ke Netlify / Vercel: drag & drop index.html (atau repo) -> publish.\nReferensi: README dalam paket.');
+});
+
+/* initial demo chars */
+function seedDemo(){
+  CHARACTERS = [
+    {id:uid('char'),name:'Ran',sub:'DPS',imgDataUrl:null},
+    {id:uid('char'),name:'Galri',sub:'Paladin',imgDataUrl:null},
+    {id:uid('char'),name:'Tia',sub:'Mage',imgDataUrl:null},
+    {id:uid('char'),name:'Bevian',sub:'Archer',imgDataUrl:null},
+    {id:uid('char'),name:'Risa',sub:'Cleric',imgDataUrl:null}
+  ];
+  renderLibrary();
+}
+seedDemo();
+renderSlots();
+</script>
+</body>
+</html>
